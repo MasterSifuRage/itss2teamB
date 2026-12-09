@@ -1,0 +1,62 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #fff6f3;
+  color: #1c1214;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+  overflow-x: hidden;
+}
+
+input,
+textarea,
+select {
+  font-size: 16px;
+}
+
+::selection {
+  background: #f5c518;
+  color: #1c1214;
+}
+
+:focus-visible {
+  outline: 2px solid #c8102e;
+  outline-offset: 2px;
+}
+
+:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.header-btn:focus-visible {
+  outline-color: #f5c518;
+}
+
+.formula-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.formula-scroll .katex-display {
+  margin: 0.25rem 0;
+  text-align: left;
+}
+
+button,
+a {
+  touch-action: manipulation;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

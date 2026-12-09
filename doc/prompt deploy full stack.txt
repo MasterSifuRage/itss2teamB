@@ -1,0 +1,164 @@
+# VAI TRÒ & MỆNH LỆNH THỰC THI (ONE-SHOT FULL MVP)
+Bạn là Senior Frontend Engineer & UX Designer. Hãy xây dựng **HOÀN CHỈNH 100% TRONG MỘT LẦN** ứng dụng web MVP Phase 2 có tên **HUST Aha** dành cho sinh viên đại học, khớp chính xác toàn bộ bài toán và từng đầu việc kỹ thuật bên dưới.
+
+## QUY TẮC BẮT BUỘC
+- **KHÔNG kết nối Database / KHÔNG tạo Backend server:** Toàn bộ dữ liệu chạy trên `src/data/data.js` (dữ liệu mẫu) kết hợp quản lý state bền vững bằng `localStorage` (đúng yêu cầu MVP Phase 2).
+- **KHÔNG cắt bớt, KHÔNG để `// TODO`, KHÔNG dùng dữ liệu giả (Lorem Ipsum):** Mọi màn hình, modal, nút bấm, quiz, ảnh đính kèm, công thức LaTeX, nhắc nhở và nút reset phải chạy thật 100%.
+- **Tech Stack gọn nhẹ, deploy Vercel ngay:** React 18 + Vite + Tailwind CSS + `lucide-react` + `katex` (render công thức toán/tin). Không dùng MUI, Ant Design hay thư viện cồng kềnh.
+- **Ngôn ngữ giao diện & dữ liệu:** 100% Tiếng Việt tự nhiên, ấm áp, khích lệ, không phán xét.
+
+---
+
+# 1. BỐI CẢNH NGHIÊN CỨU & TRIẾT LÝ SẢN PHẨM
+- **Vấn đề thực tế (Problem):** 100% (14/14) sinh viên phỏng vấn gặp khó khăn khi hiểu slide/kiến thức chuyên ngành ít nhất 1 lần/tuần do không theo kịp tốc độ giảng hoặc chưa vận dụng được vào bài tập. Dù tự tra AI, YouTube hoặc hỏi bạn, sinh viên vẫn gặp 3 hạn chế: khó kiểm chứng độ chính xác, khó hỏi sâu vào đúng chỗ chưa hiểu, và không xác nhận được mình đã tự làm được bài chưa.
+- **Cảm xúc cần giải tỏa:** Áp lực, khó chịu khi chưa hiểu hoặc chưa làm được bài; tụt động lực; cảm giác tự ti, bị bỏ lại phía sau bạn học.
+- **Thử thách ①:** Giúp sinh viên nhận biết và từng bước hiểu rõ kiến thức chưa nắm vững, thoải mái hỏi đáp và trao đổi với người cùng vướng mà **không sợ bị đánh giá** → giảm lo lắng, áp lực, lấy lại tự tin.
+- **Thử thách ②:** Giúp sinh viên chia nhỏ mục tiêu (10–15 phút/bước), luyện tập và thử lại khi sai (**không tính điểm, không xếp hạng**), nhìn thấy **sự tiến bộ của chính mình** → giảm thất vọng, duy trì động lực.
+- **Yêu cầu UX từ vòng phỏng vấn trước (Phản hồi Q2):** Người dùng từng phản hồi *"chưa rõ bấm vào đâu trước"*. Do đó, màn hình mở đầu **phải trực quan ngay lập tức**, để người được phỏng vấn tự thao tác được toàn bộ luồng mà không cần giải thích miệng.
+
+---
+
+# 2. CẤU TRÚC DỮ LIỆU (`src/data/data.js` & `localStorage` — Task #1)
+Tạo file `src/data/data.js` chứa đầy đủ schema chuẩn và bộ dữ liệu mẫu Phase 2 (đồng bộ lưu/đọc qua `src/utils/storage.js` với key `hust_aha_phase2_state`):
+
+1. **`majors` & `subjects` (Ngành → Môn học):**
+   - Tối thiểu 4 ngành (Công nghệ thông tin, Toán - Tin, Kỹ thuật Điện tử, Cơ khí) và 8 môn học có `id`, `majorId`, `code`, `name`, `icon`, `color`.
+2. **`notes` (Sổ tay "Chỗ chưa hiểu"):**
+   - `id`, `majorId`, `subjectId`, `session` (VD: `"Buổi 5"`), `topicKey` (slug chuẩn hóa để khớp nhóm, VD: `"tcp-udp"`, `"overfitting"`, `"js-async"`, `"pk-fk"`), `title`, `content`,
+   - `status`: `'chua_hieu' | 'dang_tim_hieu' | 'da_hieu'`,
+   - `images`: mảng `{ id, dataUrl, name }` (**tối đa 3 ảnh/ghi chú**),
+   - `formula`: chuỗi LaTeX đơn giản (VD: `L(\theta) = \frac{1}{n}\sum (y_i - \hat{y}_i)^2 + \lambda \|\theta\|^2`),
+   - `steps`: mảng 3–4 bước nhỏ (10–15 phút/bước), gồm `{ id, title, durationMins, completed, isExplainStep, quizStepIndex }` — **mỗi ghi chú luôn có bước `"Thử giải thích bằng lời của bạn"` (`isExplainStep: true`)**,
+   - `linkedQuestionId`: `string | null` (liên kết 2 chiều với câu hỏi ẩn danh),
+   - `createdAt`, `updatedAt`, `understoodAt` (ISO date string).
+3. **`questions` (Bảng Hỏi đáp ẩn danh):**
+   - `id`, `noteId` (`string | null`), `subjectId`, `session`, `topic`, `content`, `formula`,
+   - `authorAlias` (biệt danh động vật ẩn danh, VD: `"Cáo Xanh"`, `"Gấu Trúc Nhỏ"`, `"Mèo Mướp"`),
+   - `isMine` (boolean),
+   - `status`: `'chua_tra_loi' | 'da_tra_loi' | 'da_giai_quyet'`,
+   - `hasNewAnswer` (boolean — dùng kích hoạt nhắc nhở câu trả lời mới),
+   - `answers`: mảng `{ id, authorAlias, content, helpfulCount, votedByMe, createdAt }`,
+   - `createdAt`.
+4. **`groups` (Nhóm cùng vướng ẩn danh):**
+   - `id`, `subjectId`, `topicKey`, `topicTitle`, `keywords` (mảng từ khóa để so khớp chủ đề trùng), `memberCount`, `joined` (boolean), `myAlias`,
+   - `messages`: mảng `{ id, authorAlias, isMine, content, createdAt }`.
+5. **`quizBank` (Ngân hàng câu hỏi xác nhận hiểu bài — Task #8):**
+   - Key theo `topicKey` của **4 chủ đề mẫu**: `'tcp-udp'`, `'overfitting'`, `'js-async'`, `'pk-fk'`.
+   - **Mỗi bước nhỏ trong cả 4 chủ đề phải có đầy đủ 2–3 câu hỏi trắc nghiệm ngắn** (tổng tối thiểu 24–30 câu hỏi).
+   - Mỗi câu gồm: `id`, `stepIndex`, `question`, `options` (3–4 lựa chọn), `correctIndex`, `explanation` (lời giải thích ngắn gọn, rõ ràng, **kiểm tra kỹ tính chính xác học thuật 100%**).
+6. **`progress` (Tiến bộ cá nhân):**
+   - `overcomeCount` (số **"Lần vượt khó"** — tăng +1 mỗi lần làm sai quiz rồi thử lại đúng),
+   - `weeklyHistory` (4 tuần gần nhất: `{ weekLabel, stepsCompleted, understoodCount, overcomeCount }`),
+   - `overcomeLogs` (lịch sử cụ thể các lần vượt khó và chủ đề đã chuyển sang `Đã hiểu`).
+7. **`reminders` & `settings` (Nhắc nhở & Cài đặt):**
+   - `reminderEnabled` (boolean, mặc định `true`),
+   - `reminderDays` (number, mặc định `3`),
+   - `seenReminderIds` (mảng ID nhắc nhở đã xem),
+   - `lastMajorId`, `lastSubjectId` (ghi nhớ Ngành & Môn học chọn gần nhất).
+
+---
+
+# 3. ĐẶC TẢ CHI TIẾT TỪNG CHỨC NĂNG THEO ĐÚNG WBS (TASK #2 → #15)
+
+## A. Màn hình bắt đầu & Điều hướng (Task #10, #14, #15)
+- **Giải quyết phản hồi Q2 ("chưa rõ bấm vào đâu trước"):**
+  - Đầu trang **Sổ tay** hiển thị khối **"Bắt đầu nhanh trong 1 chạm"** cực rõ ràng (có nút thu gọn):
+    - Nút chính lớn nổi bật: **`+ Ghi chỗ chưa hiểu mới`**
+    - Nút phụ 1: **`Mở mẫu TCP/UDP & thử Quiz không tính điểm`** (vào thẳng luồng học)
+    - Nút phụ 2: **`Xem Hỏi đáp ẩn danh`**
+- **Responsive Mobile 375px (Task #10):**
+  - **Bottom Navigation Bar** cố định dưới cùng trên mobile (4 tab rõ icon + chữ: `Sổ tay`, `Hỏi đáp`, `Nhóm`, `Tiến bộ`) tối ưu thao tác **1 tay** (`padding-bottom: env(safe-area-inset-bottom)`), kèm nút nổi hoặc nút chính dễ với ngón cái. Desktop dùng Top Header sạch sẽ.
+  - **Mọi nút bấm, chip lọc, icon điều hướng có kích thước tối thiểu `44px × 44px`** (`min-h-[44px] min-w-[44px]`).
+  - Tương thích tuyệt đối **Chrome (Android)** và **Safari (iPhone)**: tất cả thẻ `<input>`, `<textarea>`, `<select>` dùng `text-base` (`16px`) để Safari không tự zoom khi chạm; dùng `min-h-dvh`; không bị tràn ngang ở chiều rộng `375px`.
+- **Nút "Đặt lại dữ liệu mẫu" (Task #15):**
+  - Đặt trong màn hình **Cài đặt** (biểu tượng bánh răng trên header) VÀ có đường dẫn nhanh dễ thấy để người phỏng vấn reset sạch `localStorage` về đúng dữ liệu mẫu ban đầu giữa các buổi phỏng vấn (có hộp thoại xác nhận).
+
+## B. Cải tiến Sổ tay: Ngành → Môn học, Đính kèm Ảnh & Công thức LaTeX (Task #2, #3)
+1. **Chọn theo trình tự Ngành → Môn học (`MajorSubjectPicker` — Task #2):**
+   - Dùng chung cho **2 nơi**: (1) khi tạo **Ghi chỗ chưa hiểu mới**, và (2) ở **bộ lọc Sổ tay**.
+   - Bước 1 chọn **Ngành** → Bước 2 hiển thị các **Môn học** dạng thẻ/nút **kích thước lớn** (biểu tượng to, dễ nhận biết, dễ bấm bằng 1 tay).
+   - **Sổ tay phân loại rõ theo môn học** (có nhóm/tab theo môn và lọc trạng thái `Chưa hiểu` / `Đang tìm hiểu` / `Đã hiểu`).
+   - **Tự động ghi nhớ Ngành & Môn chọn gần nhất** vào `localStorage` để lần sau mở form tạo ghi chú sẽ chọn sẵn môn đó.
+2. **Đính kèm ảnh & Công thức LaTeX (Task #3):**
+   - Trong màn hình **Ghi chỗ chưa hiểu**:
+     - **Đính kèm ảnh (chụp slide, bảng):** Nút chọn ảnh từ thiết bị (`accept="image/*"`, hỗ trợ chụp trực tiếp trên điện thoại), đọc sang DataURL/Base64 nén nhẹ để lưu an toàn trong `localStorage`, hiển thị **ảnh xem trước (preview)** kèm nút **xóa từng ảnh** và bấm phóng to xem chi tiết.
+     - **Giới hạn cứng tối đa 3 ảnh / ghi chú:** Hiện bộ đếm `X/3 ảnh`, khi đủ 3 ảnh khóa nút thêm và báo nhẹ `"Đã đạt tối đa 3 ảnh"`.
+     - **Nhập công thức LaTeX đơn giản:** Ô nhập công thức kèm thanh nút chèn nhanh mẫu (`\frac{a}{b}`, `\sum`, `x^2`, `\sqrt{x}`, `O(n \log n)`) + khung **xem trước trực tiếp bằng KaTeX**. Trong màn hình **Chi tiết ghi chú**, hiển thị công thức rõ nét (cuộn ngang cục bộ nếu dài, không vỡ khung 375px).
+
+## C. Cải tiến Hỏi đáp ẩn danh, Trạng thái, Đánh giá Hữu ích & Đã giải quyết (Task #4, #5)
+1. **Hỏi ẩn danh trực tiếp từ Ghi chú (Task #4):**
+   - Trong màn hình **Chi tiết ghi chú**, có nút nổi bật **"Hỏi ẩn danh"**.
+   - Bấm vào → mở form đăng câu hỏi đã **điền sẵn**: `Môn học`, `Buổi học`, `Chủ đề`, `Nội dung` (và công thức nếu có).
+   - Đăng lên **Bảng Hỏi đáp của môn đó**, **không hiển thị tên thật** mà gán tự động **biệt danh động vật ẩn danh** (VD: `Thỏ Nâu`, `Rùa Xanh`, `Cú Mèo`, `Sóc Đỏ`).
+   - **Liên kết 2 chiều Câu hỏi ↔ Ghi chú:** Sau khi đăng, ngay trong Chi tiết ghi chú hiển thị khối *"Câu hỏi ẩn danh của bạn"* kèm nhãn trạng thái và nút bấm nhảy thẳng sang câu hỏi đó; ngược lại từ câu hỏi của mình có thể mở lại ghi chú gốc.
+2. **Trạng thái, Đã giải quyết, Hữu ích & Bộ lọc (Task #5):**
+   - Mỗi câu hỏi hiển thị nhãn màu rõ ràng: `Chưa có trả lời` | `Đã có trả lời` | `Đã giải quyết`.
+   - **Bộ lọc bảng Hỏi đáp:** Lọc theo Môn học + Toggle/Chip **"Chỉ xem câu hỏi chưa có trả lời"** + lọc **"Câu hỏi của tôi"**.
+   - **Trả lời câu hỏi:** Người dùng có thể viết câu trả lời (dưới biệt danh động vật); nếu câu hỏi đang là `Chưa có trả lời`, tự động chuyển sang `Đã có trả lời`.
+   - **Nút "Hữu ích" (`👍 Hữu ích (N)`):** Có trên từng câu trả lời; bấm để toggle vote và **tự động sắp xếp lại danh sách sao cho câu trả lời nhiều lượt "Hữu ích" nhất nằm lên đầu**.
+   - **Nút "Đã giải quyết"** (hiện trên câu hỏi của mình): Khi bấm → chuyển câu hỏi sang `Đã giải quyết`, đồng thời hiện **hộp thoại xác nhận**: *"Bạn đã giải quyết được thắc mắc này rồi! Chuyển ghi chú liên kết sang trạng thái **Đã hiểu** nhé?"* → nếu xác nhận, tự động cập nhật ghi chú liên kết sang `Đã hiểu` và cộng vào Tiến bộ tuần.
+
+## D. Nhóm cùng vướng ẩn danh (Task #6)
+1. **Phát hiện trùng chủ đề ngay khi lưu ghi chú:**
+   - Ngay sau khi bấm **Lưu ghi chú**, hệ thống kiểm tra trùng chủ đề (so khớp `topicKey`, tiêu đề hoặc từ khóa với các nhóm/ghi chú hiện có).
+   - Nếu trùng → lập tức bật popup/banner đồng cảm: **"Bạn không một mình! Có N người cũng đang vướng chỗ này"** kèm nút 1 chạm **"Tham gia Nhóm cùng vướng (ẩn danh)"** (và nút *"Để sau"*).
+   - Nếu người dùng tạo ghi chú mới không trùng nhóm nào sẵn có, vẫn cho phép tạo/mở nhóm mới hoặc hiển thị gợi ý các nhóm cùng môn.
+2. **Danh sách "Nhóm của mình" & Phòng trao đổi ẩn danh:**
+   - Trang **Nhóm** chia rõ 2 phần: **"Nhóm của mình"** (dễ quay lại ngay các nhóm đã tham gia) và **"Các nhóm đang cùng vướng khác"**.
+   - Phòng chat nhóm hiển thị biệt danh động vật, ghim quy tắc an toàn (*"Mọi câu hỏi cơ bản đều đáng trân trọng — cùng nhau giải thích, không đánh giá"*), cho phép gửi tin nhắn thật và lưu vào `localStorage`.
+
+## E. Xác nhận hiểu bài (Quiz) & Thử lại không tính điểm + Tiến bộ cá nhân (Task #8, #9)
+1. **Bộ dữ liệu Quiz đầy đủ (Task #8):**
+   - Đủ **2–3 câu hỏi trắc nghiệm ngắn cho từng bước nhỏ** của **4 chủ đề mẫu**:
+     1. **TCP/UDP** (Mạng máy tính)
+     2. **Quá khớp (Overfitting)** (Trí tuệ nhân tạo)
+     3. **Bất đồng bộ JS (Event Loop, Promise, Async/Await)** (Lập trình Web)
+     4. **Khóa chính / Khóa ngoại (Primary Key / Foreign Key)** (Cơ sở dữ liệu)
+   - Mỗi câu 3–4 lựa chọn, đáp án chuẩn xác 100%, lời giải thích ngắn dễ hiểu.
+2. **Màn hình Quiz & Thử lại không áp lực (Task #9):**
+   - Trong Chi tiết ghi chú, các bước nhỏ đều tích hoàn thành được (10–15p/bước), và đặc biệt ở bước **"Thử giải thích bằng lời của bạn"** (cũng như từng bước của 4 chủ đề mẫu) có nút nổi bật **"Làm kiểm tra nhanh (2–3 câu)"**.
+   - **Khi trả lời sai:**
+     - **Tuyệt đối KHÔNG tính điểm, KHÔNG chấm phần trăm, KHÔNG xếp hạng, KHÔNG dùng màu đỏ gay gắt.**
+     - Hiển thị ngay hộp **Giải thích ngắn** màu cam/tím dịu kèm nút **"Thử lại câu này"** — cho làm lại đến khi chọn đúng.
+   - **Khi làm lại thành công (sau khi từng chọn sai câu đó):**
+     - Hiện huy hiệu động viên ấm áp: **"+1 Lần vượt khó! Sai để hiểu sâu hơn là điều bình thường"** → lập tức cộng **+1 "Lần vượt khó"** và cập nhật màn hình **Tiến bộ**.
+   - **Khi hoàn thành tất cả các bước nhỏ của một ghi chú:**
+     - Tự động hiển thị hộp gợi ý: *"Chúc mừng bạn đã đi hết các bước nhỏ! Chuyển ghi chú này sang **Đã hiểu** luôn nhé?"* (1 chạm xác nhận).
+3. **Màn hình Tiến bộ (Challenge ②):**
+   - Hoàn toàn **không có bảng xếp hạng hay so sánh với người khác**.
+   - Hiển thị: (1) Số bước nhỏ hoàn thành tuần này, (2) Số kiến thức đã chuyển từ `Chưa hiểu → Đã hiểu`, (3) Tổng số **"Lần vượt khó"**, (4) Biểu đồ cột so sánh tiến bộ bản thân qua 4 tuần gần nhất, (5) Danh sách các kiến thức đã chinh phục.
+
+## F. Nhắc nhở trong ứng dụng & Cài đặt (Task #7)
+- Chỉ thông báo trong ứng dụng (biểu tượng **Chuông** có badge số lượng chưa xem trên header + **Banner nhắc nhở** nhẹ đầu màn hình Sổ tay; không gửi push/email).
+- Tự động tạo 2 loại thông báo:
+  1. **Ghi chú quá hạn chưa cập nhật:** Mọi ghi chú có trạng thái `Chưa hiểu` hoặc `Đang tìm hiểu` quá `reminderDays` ngày (mặc định **3 ngày**) chưa được cập nhật → bấm vào mở thẳng ghi chú đó và đánh dấu đã xem.
+  2. **Câu hỏi của mình có câu trả lời mới:** Khi câu hỏi của người dùng có `hasNewAnswer === true` → bấm vào mở thẳng câu hỏi đó và xóa trạng thái chưa xem.
+- **Màn hình Cài đặt (`SettingsModal`):**
+  - Bật / Tắt nhắc nhở.
+  - Chọn số ngày nhắc (`1`, `2`, `3`, `5`, `7` ngày — mặc định `3 ngày`).
+  - Nút **"Đặt lại dữ liệu mẫu"** (reset toàn bộ về trạng thái sạch cho buổi phỏng vấn mới).
+
+---
+
+# 4. DỮ LIỆU MẪU BẮT BUỘC PHẢI CÓ SẴN ĐỂ DEMO NGAY (Task #14)
+Thiết kế dữ liệu mẫu mặc định trong `src/data/data.js` sao cho **ngay khi mở app lần đầu**, người dùng có thể kiểm chứng mọi tính năng mà không cần tự nhập nhiều:
+1. **Ghi chú 1 — `TCP/UDP`** (Mạng máy tính, `Đang tìm hiểu`, đã xong 2/3 bước, còn đúng bước **"Thử giải thích bằng lời của bạn"** để bấm làm Quiz ngay; có công thức LaTeX; đã liên kết với 1 câu hỏi ẩn danh **có câu trả lời mới** → kích hoạt sẵn thông báo #2).
+2. **Ghi chú 2 — `Quá khớp (Overfitting)`** (Trí tuệ nhân tạo, `Chưa hiểu`, đặt **`updatedAt` lùi về 4 ngày trước** → vừa mở app đã hiện sẵn banner/chuông nhắc nhở quá 3 ngày cho thông báo #1; có công thức L2 Regularization bằng LaTeX).
+3. **Ghi chú 3 — `Bất đồng bộ JS`** (Lập trình Web, `Chưa hiểu`, chưa có câu hỏi liên kết → sẵn sàng để bấm thử **"Hỏi ẩn danh"**).
+4. **Ghi chú 4 — `Khóa chính / Khóa ngoại`** (Cơ sở dữ liệu, `Đã hiểu`, đã xong 3/3 bước → hiển thị trong lịch sử màn hình **Tiến bộ**).
+5. **5–6 câu hỏi mẫu** trên bảng Hỏi đáp đủ cả 3 trạng thái (`Chưa có trả lời`, `Đã có trả lời`, `Đã giải quyết`) và nhiều câu trả lời có số lượt `Hữu ích` khác nhau.
+6. **4 Nhóm cùng vướng mẫu** ứng với 4 chủ đề trên (số thành viên 5–9 người, sẵn 3–4 tin nhắn mẫu chân thực; trong đó đã tham gia sẵn 1 nhóm để phần `"Nhóm của mình"` có dữ liệu ngay).
+
+---
+
+# 5. NGHIỆM THU LUỒNG TEST KẾT HỢP (Task #11 & #15)
+Trước khi kết thúc, hãy tự rà soát và đảm bảo chạy mượt toàn bộ luồng sau cùng lệnh `npm run build` không lỗi:
+1. Mở app ở `375px` (mobile) và desktop → nhìn rõ ngay nút hành động đầu tiên, không vỡ layout, nút >= 44px.
+2. **Ghi chỗ chưa hiểu:** Chọn Ngành → Môn học (nút to, nhớ môn gần nhất) → nhập chủ đề `"TCP"` (hoặc `"Bất đồng bộ JS"`), đính kèm tối đa 3 ảnh (xem trước + xóa được), nhập công thức LaTeX (hiển thị đẹp) → bấm Lưu.
+3. **Nhóm cùng vướng:** Popup hiện `"N người cũng đang vướng chỗ này"` → bấm tham gia ẩn danh → xuất hiện trong `"Nhóm của mình"` và chat được.
+4. **Hỏi ẩn danh → Đánh giá → Đã giải quyết:** Từ chi tiết ghi chú bấm `"Hỏi ẩn danh"` (tự điền sẵn) → đăng bằng biệt danh động vật → mở bảng Hỏi đáp lọc `"Chưa có trả lời"` → viết câu trả lời → bấm `"Hữu ích"` (tự xếp lên đầu) → bấm `"Đã giải quyết"` → hộp thoại hỏi xác nhận chuyển ghi chú sang `"Đã hiểu"` hoạt động đúng.
+5. **Quiz & Tiến bộ:** Vào bước `"Thử giải thích bằng lời của bạn"` → cố tình chọn sai → hiện giải thích (không điểm, không xếp hạng) → làm lại đúng → cộng `+1 Lần vượt khó` cập nhật lên màn hình Tiến bộ → xong hết bước hiện gợi ý chuyển `"Đã hiểu"`.
+6. **Nhắc nhở & Reset:** Mở chuông thấy thông báo ghi chú quá 3 ngày + câu trả lời mới → vào Cài đặt đổi số ngày nhắc / bật tắt → bấm `"Đặt lại dữ liệu mẫu"` khôi phục nguyên trạng sạch sẽ.
+7. Bao gồm `vercel.json` (xử lý SPA fallback nếu cần) và `README.md` ngắn gọn hướng dẫn `npm install && npm run dev` và deploy Vercel.
+
+Hãy bắt đầu tạo toàn bộ dự án ngay bây giờ.
